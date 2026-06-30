@@ -51,8 +51,16 @@ class Gemma3nDescriber(
         return true
     }
 
-    override suspend fun describe(bitmap: Bitmap): String {
+    override suspend fun describe(bitmap: Bitmap, hint: String): String {
         val engine = llm ?: error("Engine not ready — call ensureReady() first")
+        // Ground the description with what the live detector saw, when available.
+        val query = if (hint.isNotBlank()) {
+            "Un détecteur d'objets a repéré dans l'image : $hint. " +
+                "En t'appuyant sur ces indices quand c'est pertinent (et en ignorant " +
+                "ce qui semble faux), décris cette scène en une seule phrase, en français."
+        } else {
+            prompt
+        }
         val session = LlmInferenceSession.createFromOptions(
             engine,
             LlmInferenceSessionOptions.builder()
@@ -64,7 +72,7 @@ class Gemma3nDescriber(
                 .build(),
         )
         return session.use {
-            it.addQueryChunk(prompt)
+            it.addQueryChunk(query)
             it.addImage(BitmapImageBuilder(bitmap).build())
             it.generateResponseAsync().await().trim()
         }

@@ -27,6 +27,7 @@ fun DetectionOverlay(
     frameAspect: Float,
     modifier: Modifier = Modifier,
     mirrorX: Boolean = false,
+    showLabels: Boolean = true,
 ) {
     val textMeasurer: TextMeasurer = rememberTextMeasurer()
     val boxColor = Color(0xFF00E676)
@@ -63,6 +64,8 @@ fun DetectionOverlay(
                 size = Size(w, h),
                 style = Stroke(width = 3.dp.toPx()),
             )
+
+            if (!showLabels) continue
 
             val label = "${d.label} ${(d.score * 100).toInt()}%"
             val layout = textMeasurer.measure(label)

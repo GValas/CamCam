@@ -45,9 +45,14 @@ class ObjectDetector(
     private val inputZeroPoint: Int = -128,
     private val outputScale: Float = 1f / 255f,
     private val outputZeroPoint: Int = -128,
-    private val confThreshold: Float = 0.25f,
+    /** Min confidence to keep a detection. Mutable so the UI settings can tune it live. */
+    var confThreshold: Float = 0.25f,
     private val iouThreshold: Float = 0.45f,
 ) {
+    /** Wall-clock time (ms) of the last [detect] call — for the on-screen FPS counter. */
+    @Volatile
+    var lastInferenceMs: Long = 0L
+        private set
     private val inputSize = 640
     private val numClasses = COCO_LABELS.size      // 80
     private val numChannels = 4 + numClasses        // 84
@@ -73,11 +78,14 @@ class ObjectDetector(
 
     @Synchronized
     fun detect(frame: Bitmap): List<Detection> {
+        val t0 = System.nanoTime()
         val lb = letterbox(frame, inputSize)
         writeInput(lb.bitmap)
         model.run(inputBuffers, outputBuffers)
         val raw = readOutput()
-        return decode(raw, frame.width, frame.height, lb)
+        val result = decode(raw, frame.width, frame.height, lb)
+        lastInferenceMs = (System.nanoTime() - t0) / 1_000_000
+        return result
     }
 
     fun close() = model.close()

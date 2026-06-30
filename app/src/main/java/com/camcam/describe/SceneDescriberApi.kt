@@ -11,8 +11,12 @@ interface SceneDescriberApi {
     /** Ensure the model is ready (download or load). @return true if usable. */
     suspend fun ensureReady(onProgress: (Long) -> Unit = {}): Boolean
 
-    /** Describe the image in one sentence. */
-    suspend fun describe(bitmap: Bitmap): String
+    /**
+     * Describe the image in one sentence.
+     * @param hint optional French summary of detected objects (from YOLO) to ground the
+     *             description, e.g. "2 personnes, 1 chaise". Empty = image only.
+     */
+    suspend fun describe(bitmap: Bitmap, hint: String = ""): String
 
     fun close()
 }

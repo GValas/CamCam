@@ -18,3 +18,15 @@ fun ImageProxy.toUprightBitmap(): Bitmap {
     val m = Matrix().apply { postRotate(degrees.toFloat()) }
     return Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, m, true)
 }
+
+/**
+ * Downscale so the largest side is at most [maxDim], preserving aspect ratio.
+ * Used to shrink the full-res capture before feeding Gemma (faster, plenty of detail).
+ * Returns the original bitmap if it's already small enough.
+ */
+fun Bitmap.scaledDown(maxDim: Int): Bitmap {
+    val longest = maxOf(width, height)
+    if (longest <= maxDim) return this
+    val scale = maxDim.toFloat() / longest
+    return Bitmap.createScaledBitmap(this, (width * scale).toInt(), (height * scale).toInt(), true)
+}
