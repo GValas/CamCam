@@ -1,0 +1,4 @@
+<resources>
+    <!-- Compose drives the UI; we just need a Material3 base with no action bar. -->
+    <style name="Theme.CamCam" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>

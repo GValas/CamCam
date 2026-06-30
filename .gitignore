@@ -1,0 +1,21 @@
+*.iml
+.gradle/
+.kotlin/
+/local.properties
+/.idea/
+.DS_Store
+/build/
+/captures/
+.externalNativeBuild/
+.cxx/
+/app/build/
+# Large model files — keep them out of git, document how to fetch them.
+/app/src/main/assets/*.tflite
+/app/src/main/assets/*.litertlm
+/app/src/main/assets/*.task
+
+# Disposable YOLO export workspace (venv output, .pt/.onnx/saved_model, etc.)
+/tools/yolo-work/
+
+# Local Claude Code settings (per-machine, not shared)
+/.claude/settings.local.json

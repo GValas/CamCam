@@ -1,0 +1,34 @@
+{
+  "name": "CamCam Android",
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
+  // Node (required by Claude Code) + the official Anthropic Claude Code feature.
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": {},
+    "ghcr.io/anthropics/devcontainer-features/claude-code:1": {}
+  },
+  // The mounted cache volume can be root-owned (fresh Docker volumes are), which
+  // breaks Gradle's native-lib extraction. Chown it (vscode has passwordless sudo),
+  // then generate the wrapper. Safe to re-run.
+  "postCreateCommand": "sudo chown -R vscode:vscode /home/vscode/.gradle /home/vscode/.claude && gradle wrapper --gradle-version 8.11.1 && ./gradlew --version",
+  "remoteEnv": {
+    "ANDROID_HOME": "/opt/android-sdk",
+    "ANDROID_SDK_ROOT": "/opt/android-sdk"
+  },
+  // Persist the Gradle cache AND the Claude Code login (~/.claude) across rebuilds.
+  "mounts": [
+    "source=camcam-gradle-cache,target=/home/vscode/.gradle,type=volume",
+    "source=camcam-claude-config,target=/home/vscode/.claude,type=volume"
+  ],
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "vscjava.vscode-java-pack",
+        "fwcd.kotlin",
+        "redhat.vscode-xml"
+      ]
+    }
+  },
+  "remoteUser": "vscode"
+}
