@@ -26,7 +26,11 @@
       "extensions": [
         "vscjava.vscode-java-pack",
         "fwcd.kotlin",
-        "redhat.vscode-xml"
+        "redhat.vscode-xml",
+        "vscjava.vscode-gradle",
+        "adelphes.android-dev-ext",
+        "eamodio.gitlens",
+        "Gruntfuggly.todo-tree"
       ]
     }
   },
