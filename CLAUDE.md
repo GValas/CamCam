@@ -21,6 +21,21 @@ CameraX
 Pas de serveur, pas de réseau (hors téléchargement initial des modèles).
 Caméra : bascule **avant/arrière (selfie)** + **zoom au pincement** (cf `CameraScreen.kt`).
 
+## Deux cibles : Android (racine) + Web (`web/`)
+
+Ce dépôt contient **deux projets** : l'app **Android/Kotlin à la racine** (ce fichier la décrit)
+et un **portage web PWA autonome dans `web/`** (Vite + TypeScript, indépendant du Gradle racine).
+Le web N'a PAS son propre CLAUDE.md → voir `web/README.md` + `web/README_MODELS.md`. Points clés
+appris en le portant (détails complets en mémoire projet `web-test-setup`) :
+- **Détection** : YOLO ONNX (ONNX Runtime Web, WebGPU). Export : `bash tools/export_yolo_onnx.sh`
+  (≠ `tools/export_yolo.sh` qui sort le `.tflite` Android). Les deux réutilisent le même venv.
+- **Description** : **texte seul** (Gemma 3 1B int8, MediaPipe GenAI Web) ancrée sur les hints
+  YOLO — le multimodal Gemma 3n (~2,9 Go) déclenche « Array buffer allocation failed » dans un
+  onglet mobile. ⚠️ MediaPipe Web n'applique PAS le template de chat Gemma → l'ajouter à la main
+  (`<start_of_turn>user…`), sinon sorties incohérentes.
+- **Tester** : build + `vite preview` sur **:5173** en **HTTPS auto-signé** (contexte sécurisé
+  requis par caméra/WebGPU sur IP LAN), pas `npm run dev` (il casse sur l'import ORT `.mjs`).
+
 ## Stack (versions vérifiées, build OK)
 
 AGP 8.7.3 · Kotlin 2.1.0 · compileSdk/targetSdk 35 · minSdk 26 · Compose (BOM 2024.12.01) ·

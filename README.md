@@ -107,6 +107,20 @@ La description utilise **Gemma 3n** (multimodal) via MediaPipe LLM Inference
 - **Perf** : YOLO11n via GPU/NPU vise le temps réel ; si saccades, baisser la résolution
   d'analyse ou throttler (n'analyser qu'1 frame sur N).
 
+## Portage web (PWA)
+
+Un portage **web** (PWA 100 % on-device) vit dans [`web/`](./web/) — projet autonome
+(Vite + TypeScript, indépendant du build Gradle). Voir [`web/README.md`](./web/README.md).
+
+- **Détection** : YOLO11 via **ONNX Runtime Web** (WebGPU, repli WASM). Export ONNX :
+  `bash tools/export_yolo_onnx.sh [model]` → `web/public/models/` (vs `tools/export_yolo.sh`
+  qui sort le `.tflite` pour l'Android).
+- **Description** : **texte seul** (Gemma 3 1B via MediaPipe GenAI Web), ancrée sur les objets
+  détectés — le multimodal Gemma 3n (~2,9 Go) ne tient pas dans un onglet mobile. La vraie
+  vision reste réservée à l'app native.
+- **Tester sur le S25** : `cd web && npm run build && npx vite preview --port 5173 --host` (HTTPS
+  auto-signé pour un contexte sécurisé), puis `https://<IP>:5173` sur le tél (ou `adb reverse`).
+
 ## Sources
 
 - LiteRT for Android — https://developers.google.com/edge/litert/android

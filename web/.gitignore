@@ -1,0 +1,12 @@
+node_modules/
+dist/
+
+# Assets WASM copiés depuis node_modules par vite.config.ts (régénérés au build)
+public/ort/
+public/mediapipe-genai/
+
+# Modèles lourds, non versionnés (voir README_MODELS.md)
+public/models/
+
+# Certificat HTTPS de dev auto-signé (régénéré par tools/gen-dev-cert.sh)
+certs/

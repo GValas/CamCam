@@ -1,0 +1,19 @@
+/**
+ * Les 80 classes COCO **en français**, dans l'ordre de l'export YOLO standard.
+ * L'ordre est porteur de sens (index = id de classe) ; seules les chaînes sont traduites.
+ * Port direct de `detection/CocoLabels.kt`.
+ */
+export const COCO_LABELS: readonly string[] = [
+  'personne', 'vélo', 'voiture', 'moto', 'avion', 'bus', 'train', 'camion',
+  'bateau', 'feu de circulation', "bouche d'incendie", 'panneau stop', 'parcmètre', 'banc',
+  'oiseau', 'chat', 'chien', 'cheval', 'mouton', 'vache', 'éléphant', 'ours', 'zèbre',
+  'girafe', 'sac à dos', 'parapluie', 'sac à main', 'cravate', 'valise', 'frisbee',
+  'skis', 'snowboard', 'ballon', 'cerf-volant', 'batte de baseball', 'gant de baseball',
+  'skateboard', 'planche de surf', 'raquette de tennis', 'bouteille', 'verre à vin', 'tasse',
+  'fourchette', 'couteau', 'cuillère', 'bol', 'banane', 'pomme', 'sandwich', 'orange',
+  'brocoli', 'carotte', 'hot-dog', 'pizza', 'beignet', 'gâteau', 'chaise', 'canapé',
+  'plante en pot', 'lit', 'table', 'toilettes', 'télévision', 'ordinateur portable', 'souris',
+  'télécommande', 'clavier', 'téléphone', 'micro-ondes', 'four', 'grille-pain', 'évier',
+  'réfrigérateur', 'livre', 'horloge', 'vase', 'ciseaux', 'ours en peluche',
+  'sèche-cheveux', 'brosse à dents',
+]

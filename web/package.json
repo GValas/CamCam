@@ -1,0 +1,20 @@
+{
+  "name": "camcam-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Portage web (PWA) de CamCam — détection YOLO11 + description Gemma 3n, 100% on-device.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@mediapipe/tasks-genai": "^0.10.22",
+    "onnxruntime-web": "^1.20.1"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.3",
+    "vite": "^5.4.11"
+  }
+}

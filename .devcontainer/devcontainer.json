@@ -3,15 +3,24 @@
   "build": {
     "dockerfile": "Dockerfile"
   },
-  // Node (required by Claude Code) + the official Anthropic Claude Code feature.
+  // Node (required by Claude Code AND the web/ PWA port) + the official Anthropic
+  // Claude Code feature. Node is pinned to LTS 22 for reproducible web builds.
   "features": {
-    "ghcr.io/devcontainers/features/node:1": {},
+    "ghcr.io/devcontainers/features/node:1": { "version": "22" },
     "ghcr.io/anthropics/devcontainer-features/claude-code:1": {}
   },
   // The mounted cache volume can be root-owned (fresh Docker volumes are), which
   // breaks Gradle's native-lib extraction. Chown it (vscode has passwordless sudo),
-  // then generate the wrapper. Safe to re-run.
-  "postCreateCommand": "sudo chown -R vscode:vscode /home/vscode/.gradle /home/vscode/.claude && gradle wrapper --gradle-version 8.11.1 && ./gradlew --version",
+  // then generate the wrapper. Finally install the web/ deps (non-fatal so Android
+  // work isn't blocked if the web install hiccups). Safe to re-run.
+  "postCreateCommand": "sudo chown -R vscode:vscode /home/vscode/.gradle /home/vscode/.claude && gradle wrapper --gradle-version 8.11.1 && ./gradlew --version && (cd web && npm ci || echo '⚠️ web: npm ci a échoué — lancer manuellement (cd web && npm install)')",
+  // Vite dev (5173) et preview (4173) — forwardés vers l'hôte. Pour tester sur le S25,
+  // voir web/README.md (méthode adb reverse → http://localhost:5173 = contexte sécurisé).
+  "forwardPorts": [5173, 4173],
+  "portsAttributes": {
+    "5173": { "label": "Vite dev (web)" },
+    "4173": { "label": "Vite preview (web)" }
+  },
   "remoteEnv": {
     "ANDROID_HOME": "/opt/android-sdk",
     "ANDROID_SDK_ROOT": "/opt/android-sdk"
@@ -30,7 +39,8 @@
         "vscjava.vscode-gradle",
         "adelphes.android-dev-ext",
         "eamodio.gitlens",
-        "Gruntfuggly.todo-tree"
+        "Gruntfuggly.todo-tree",
+        "esbenp.prettier-vscode"
       ]
     }
   },
