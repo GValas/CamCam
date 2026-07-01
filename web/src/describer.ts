@@ -6,11 +6,12 @@ import { FilesetResolver, LlmInference } from '@mediapipe/tasks-genai'
  *
  * ⚠️ Diffère du natif Android (`Gemma3nDescriber.kt`, Gemma 3n **multimodal**) : le multimodal
  * Gemma 3n int4 pèse ~2,9 Go et **ne tient pas** dans un onglet Chrome mobile (« Array buffer
- * allocation failed »). On retombe donc sur un modèle **texte** léger (~700 Mo) qui décrit la
- * scène à partir des **objets détectés par YOLO** (le hint), sans « voir » l'image.
+ * allocation failed »). On retombe donc sur un modèle **texte** léger (Gemma 3 1B **int8**,
+ * ~1 Go) qui décrit la scène à partir des **objets détectés par YOLO** (le hint), sans « voir »
+ * l'image. (L'int4 ~700 Mo dégénérait en répétitions.)
  *
- * Modèle non versionné : déposer `gemma-3-1b-it-int4-web.task` dans
- * `web/public/models/gemma-3-1b-it-web.task` (voir README_MODELS.md). Chargé paresseusement à
+ * Modèle non versionné : déposer `gemma3-1b-it-int8.task` sous
+ * `web/public/models/gemma-3-1b-it-int8.task` (voir README_MODELS.md). Chargé paresseusement à
  * la 1ʳᵉ description, puis mis en cache par le navigateur/service worker.
  */
 export class Describer {
@@ -26,7 +27,7 @@ export class Describer {
     } catch {
       return false
     }
-    onProgress('Chargement du modèle Gemma (~700 Mo, patiente)…')
+    onProgress('Chargement du modèle Gemma (~1 Go, patiente)…')
     const fileset = await FilesetResolver.forGenAiTasks('/mediapipe-genai')
     this.llm = await LlmInference.createFromOptions(fileset, {
       baseOptions: { modelAssetPath: this.modelUrl },
