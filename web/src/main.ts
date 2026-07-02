@@ -45,30 +45,43 @@ function layout(): void {
     el.style.width = `${dispW}px`
     el.style.height = `${dispH}px`
   }
-  overlay.width = dispW
-  overlay.height = dispH
+  // Backing store en pixels physiques (sinon traits/texte flous sur écran HiDPI, ~×3 sur S25).
+  const dpr = window.devicePixelRatio || 1
+  overlay.width = Math.round(dispW * dpr)
+  overlay.height = Math.round(dispH * dpr)
 }
 window.addEventListener('resize', layout)
 
 // --- Boucle live -------------------------------------------------------------
-async function loop(): Promise<void> {
+// L'inférence part en tâche de fond (gardée par `busy`, jamais deux à la fois) ;
+// le rAF continue de dessiner overlay + HUD à 60 Hz même si l'inférence est lente.
+let realFps = 0
+let lastDetDone = 0
+
+function loop(): void {
   if (!running) return
   if (!busy && video.readyState >= 2 && video.videoWidth) {
     busy = true
-    try {
-      latest = await detector.detect(video, video.videoWidth, video.videoHeight)
-    } catch {
-      /* une frame ratée ne doit jamais casser la preview */
-    } finally {
-      busy = false
-    }
+    detector
+      .detect(video, video.videoWidth, video.videoHeight)
+      .then((dets) => {
+        latest = dets
+        const now = performance.now()
+        if (lastDetDone) realFps = Math.round(1000 / (now - lastDetDone))
+        lastDetDone = now
+      })
+      .catch(() => {
+        /* une frame ratée ne doit jamais casser la preview */
+      })
+      .finally(() => {
+        busy = false
+      })
   }
   drawDetections(overlay, latest, {
     mirror: camera.facing === 'user',
     showLabels: settings.labelsVisible,
   })
-  const fps = detector.lastInferenceMs ? Math.round(1000 / detector.lastInferenceMs) : 0
-  hud.textContent = `${detector.backend} · ${detector.lastInferenceMs} ms · ${fps} i/s`
+  hud.textContent = `${detector.backend} · ${detector.lastInferenceMs} ms · ${realFps} i/s`
   requestAnimationFrame(loop)
 }
 
@@ -83,19 +96,13 @@ function summarize(dets: Detection[]): string {
     .join(', ')
 }
 
-/** Downscale de la capture à 768 px max (port de `Bitmap.scaledDown(768)`). */
-function snapshot(maxDim = 768): HTMLCanvasElement {
-  const vw = video.videoWidth
-  const vh = video.videoHeight
-  const scale = Math.min(1, maxDim / Math.max(vw, vh))
-  const c = document.createElement('canvas')
-  c.width = Math.round(vw * scale)
-  c.height = Math.round(vh * scale)
-  c.getContext('2d')!.drawImage(video, 0, 0, c.width, c.height)
-  return c
-}
+// Garde de réentrance : un 2ᵉ tap pendant le (long) chargement/génération ne doit
+// jamais lancer un 2ᵉ chargement du modèle (~1 Go) ni deux générations concurrentes.
+let describing = false
 
 async function describeScene(): Promise<void> {
+  if (describing) return
+  describing = true
   const hint = summarize(latest)
   const text = $<HTMLParagraphElement>('describe-text')
   const replay = $<HTMLButtonElement>('btn-replay')
@@ -110,13 +117,12 @@ async function describeScene(): Promise<void> {
     if (!ready) {
       text.classList.remove('spin')
       text.textContent =
-        "Modèle de description introuvable. Place le fichier Gemma (.litertlm) dans web/public/models/gemma-3n.litertlm."
+        `Modèle de description introuvable. Place le fichier Gemma sous web/public${describer.modelUrl}.`
       return
     }
     text.textContent = 'Analyse de la scène…'
-    const img = snapshot(768)
     let acc = ''
-    const result = await describer.describe(img, hint, (partial) => {
+    const result = await describer.describe(hint, (partial) => {
       acc = partial
       text.textContent = acc
     })
@@ -129,6 +135,8 @@ async function describeScene(): Promise<void> {
   } catch (e) {
     text.classList.remove('spin')
     text.textContent = `Erreur : ${(e as Error).message ?? 'inconnue'}`
+  } finally {
+    describing = false
   }
 }
 
@@ -167,14 +175,6 @@ $<HTMLButtonElement>('btn-replay').addEventListener('click', () => {
   if (t) speaker.speak(t)
 })
 
-$<HTMLButtonElement>('btn-flip').addEventListener('click', async () => {
-  await camera.flip()
-  settings.lensFacing = camera.facing
-  saveSettings(settings)
-  syncCameraCaps()
-  layout()
-})
-
 const torchBtn = $<HTMLButtonElement>('btn-torch')
 let torchOn = false
 torchBtn.addEventListener('click', async () => {
@@ -183,7 +183,35 @@ torchBtn.addEventListener('click', async () => {
   torchBtn.style.opacity = torchOn ? '1' : '0.6'
 })
 
-$<HTMLButtonElement>('btn-settings').addEventListener('click', () => openSheet('sheet-settings'))
+$<HTMLButtonElement>('btn-flip').addEventListener('click', async () => {
+  const prev = camera.facing
+  try {
+    await camera.flip()
+  } catch {
+    hud.textContent = 'Bascule caméra impossible'
+    // Retenter l'ancienne caméra pour ne pas rester sur un écran noir.
+    try {
+      await camera.start(prev)
+    } catch {
+      /* caméra définitivement indisponible : le HUD affiche déjà l'échec */
+    }
+    return
+  }
+  settings.lensFacing = camera.facing
+  saveSettings(settings)
+  // Le nouveau flux repart à zoom 1 et torche éteinte : resynchroniser l'UI.
+  currentZoom = 1
+  torchOn = false
+  torchBtn.style.opacity = '0.6'
+  syncCameraCaps()
+  layout()
+})
+
+$<HTMLButtonElement>('btn-settings').addEventListener('click', () => {
+  $<HTMLParagraphElement>('backend-info').textContent =
+    `Détection : ${detector.backend || '—'} (préférence) · dernière inférence ${detector.lastInferenceMs} ms`
+  openSheet('sheet-settings')
+})
 $<HTMLButtonElement>('btn-history').addEventListener('click', async () => {
   renderHistory((await loadHistory()).map((e) => e.text))
   openSheet('sheet-history')
@@ -279,7 +307,7 @@ async function main(): Promise<void> {
     hud.textContent = 'Chargement du modèle…'
     await detector.load('/models/yolo11s.onnx')
     running = true
-    void loop()
+    loop()
   } catch (e) {
     hud.textContent = `Erreur caméra/modèle : ${(e as Error).message}`
   }

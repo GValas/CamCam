@@ -55,8 +55,9 @@ Puis accéder depuis le S25, au choix :
 
 Chrome Android récent expose WebGPU par défaut ; sinon l'activer dans `chrome://flags`
 (`#enable-unsafe-webgpu`). Vérifier l'écran déverrouillé (même piège que le natif : pas de
-frame caméra si l'appareil dort). En cas de vieux cache : désenregistrer le service worker
-(`chrome://inspect` → Application) ou onglet privé.
+frame caméra si l'appareil dort). Le service worker est network-first pour l'app (une rebuild
+est visible au rechargement suivant) et cache-first pour `/assets/` et `/models/` ; en cas de
+doute résiduel, onglet privé.
 
 ## Modèles
 

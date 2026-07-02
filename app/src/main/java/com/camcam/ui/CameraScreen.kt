@@ -34,6 +34,7 @@ import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -52,7 +53,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
-import com.camcam.detection.toUprightBitmap
 import kotlinx.coroutines.guava.await
 import java.util.concurrent.Executors
 
@@ -71,6 +71,9 @@ fun CameraScreen(viewModel: CameraViewModel) {
     val history by viewModel.history.collectAsState()
 
     val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
+    DisposableEffect(Unit) {
+        onDispose { analysisExecutor.shutdown() }
+    }
     val imageCapture = remember { ImageCapture.Builder().build() }
     val previewView = remember {
         PreviewView(context).apply { scaleType = PreviewView.ScaleType.FIT_CENTER }
@@ -137,10 +140,11 @@ fun CameraScreen(viewModel: CameraViewModel) {
             modifier = Modifier.fillMaxSize(),
         )
 
-        // FPS / inference time chip (top-start).
+        // Inference time chip (top-start). On n'affiche que la durée mesurée : le débit
+        // réel dépend aussi de la cadence caméra, "1000/ms" serait trompeur.
         if (inferenceMs > 0) {
             Pill(
-                text = "${1000 / inferenceMs} i/s · ${inferenceMs} ms",
+                text = "${inferenceMs} ms",
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .padding(16.dp),
@@ -210,13 +214,12 @@ fun CameraScreen(viewModel: CameraViewModel) {
                     ContextCompat.getMainExecutor(context),
                     object : ImageCapture.OnImageCapturedCallback() {
                         override fun onCaptureSuccess(image: ImageProxy) {
-                            val bitmap = image.toUprightBitmap()
-                            image.close()
-                            viewModel.describeScene(bitmap)
+                            // Le VM prend possession du proxy et décode hors main thread.
+                            viewModel.describeScene(image)
                         }
 
                         override fun onError(exception: ImageCaptureException) {
-                            // ignored for the prototype
+                            viewModel.captureFailed()
                         }
                     },
                 )
@@ -241,6 +244,7 @@ fun CameraScreen(viewModel: CameraViewModel) {
             labelsVisible = labelsVisible,
             speakEnabled = speakEnabled,
             onConfThreshold = viewModel::setConfThreshold,
+            onConfThresholdDone = viewModel::persistConfThreshold,
             onLabelsVisible = viewModel::setLabelsVisible,
             onSpeakEnabled = viewModel::setSpeakEnabled,
             onDismiss = { showSettings = false },

@@ -11,6 +11,9 @@
 #   NO_LOGCAT=1    # ne pas suivre les logs après lancement
 set -euo pipefail
 
+# ./gradlew et le chemin de l'APK sont relatifs à la racine du repo.
+cd "$(dirname "${BASH_SOURCE[0]}")"
+
 PKG="com.camcam"
 ACT=".MainActivity"
 

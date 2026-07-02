@@ -2,8 +2,9 @@ import type { Detection } from './types'
 
 /**
  * Dessin des boîtes de détection sur un canvas overlay. Port de `ui/DetectionOverlay.kt`.
- * Coords normalisées [0,1] → pixels du canvas. `mirror` = true pour la caméra avant
- * (preview en miroir mais frames d'analyse non miroir → on flippe les boîtes en X).
+ * Coords normalisées [0,1] → pixels du canvas. `mirror` = true pour la caméra avant :
+ * la vidéo est miroitée en CSS (`scaleX(-1)`, posé par camera.ts — getUserMedia ne
+ * miroite pas la preview) mais pas ce canvas → on flippe les boîtes en X pour suivre.
  */
 export function drawDetections(
   canvas: HTMLCanvasElement,

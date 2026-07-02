@@ -32,8 +32,10 @@ cd "$WORK"
 echo ">> Export $MODEL → ONNX (opset 12) dans $WORK"
 "$VENV/bin/yolo" export model="$MODEL.pt" format=onnx opset=12
 
-SRC="$(find "$WORK" -name "${MODEL}.onnx" | head -1)"
-if [[ -z "$SRC" ]]; then
+# L'export vient d'écrire dans le cwd ($WORK) — chemin direct, pas de find dans
+# yolo-work/ (partagé avec l'export TFLite qui produit des ONNX intermédiaires).
+SRC="$WORK/${MODEL}.onnx"
+if [[ ! -f "$SRC" ]]; then
   echo "!! ${MODEL}.onnx introuvable après export. Contenu :" >&2
   find "$WORK" -name '*.onnx' >&2
   exit 1

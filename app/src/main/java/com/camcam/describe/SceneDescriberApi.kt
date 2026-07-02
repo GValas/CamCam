@@ -8,8 +8,8 @@ import android.graphics.Bitmap
  * interface is kept so an alternative engine could be swapped in later.
  */
 interface SceneDescriberApi {
-    /** Ensure the model is ready (download or load). @return true if usable. */
-    suspend fun ensureReady(onProgress: (Long) -> Unit = {}): Boolean
+    /** Ensure the model is loaded (pushed via adb, see README). @return true if usable. */
+    suspend fun ensureReady(): Boolean
 
     /**
      * Describe the image in one sentence.

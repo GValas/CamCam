@@ -26,7 +26,7 @@ allocation failed », plafond `ArrayBuffer`/WASM du navigateur). On utilise donc
 **texte léger** qui décrit la scène à partir des **objets détectés par YOLO** (le hint), sans
 « voir » l'image.
 
-- Modèle : **Gemma 3 1B int8** (~1 Go). Fichier `gemma3-1b-it-int8.task`.
+- Modèle : **Gemma 3 1B int8** (~1 Go). Fichier `gemma-3-1b-it-int8.task`.
   - Miroir non gated utilisé : `MiCkSoftware/Gemma3-1B-IT-LiteRT`.
   - Officiel (gated, licence + token HF) : `litert-community/Gemma3-1B-IT`.
   - ⚠️ L'**int4** (~700 Mo) donnait des sorties dégénérées (boucles de répétition) → **int8**

@@ -27,6 +27,7 @@ fun SettingsSheet(
     labelsVisible: Boolean,
     speakEnabled: Boolean,
     onConfThreshold: (Float) -> Unit,
+    onConfThresholdDone: () -> Unit,
     onLabelsVisible: (Boolean) -> Unit,
     onSpeakEnabled: (Boolean) -> Unit,
     onDismiss: () -> Unit,
@@ -46,6 +47,8 @@ fun SettingsSheet(
                 Slider(
                     value = confThreshold,
                     onValueChange = onConfThreshold,
+                    // Une seule écriture SharedPreferences en fin de geste (pas à chaque tick).
+                    onValueChangeFinished = onConfThresholdDone,
                     valueRange = 0.05f..0.8f,
                 )
                 Text(

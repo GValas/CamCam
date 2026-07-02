@@ -10,8 +10,7 @@ ort.env.wasm.wasmPaths = '/ort/'
 
 const INPUT_SIZE = 640
 const NUM_CLASSES = COCO_LABELS.length // 80
-const NUM_CHANNELS = 4 + NUM_CLASSES // 84
-const NUM_ANCHORS = 8400
+const NUM_ANCHORS = 8400 // layout de sortie [1, 4+NUM_CLASSES, 8400]
 
 /**
  * Détecteur temps réel YOLO11 via ONNX Runtime Web (WebGPU, repli WASM/CPU).
@@ -108,9 +107,6 @@ export class Detector {
     }
     return nms(candidates, this.iouThreshold)
   }
-
-  // Marqueur pour indiquer que le champ statique est bien connu.
-  static readonly channels = NUM_CHANNELS
 }
 
 function clamp01(v: number): number {

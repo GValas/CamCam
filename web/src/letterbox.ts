@@ -12,9 +12,12 @@ export interface Letterbox {
   padY: number
 }
 
-// Canvas réutilisé pour éviter les allocations à chaque frame.
+// Canvas et tenseur de sortie réutilisés pour éviter les allocations à chaque frame
+// (~5 Mo/frame sinon). Sûr : la boucle live sérialise les inférences, le buffer n'est
+// jamais lu par deux frames à la fois.
 const lbCanvas = document.createElement('canvas')
 const lbCtx = lbCanvas.getContext('2d', { willReadFrequently: true })!
+let outBuf = new Float32Array(0)
 
 export function letterboxToTensor(
   source: CanvasImageSource,
@@ -39,7 +42,8 @@ export function letterboxToTensor(
   const { data: rgba } = lbCtx.getImageData(0, 0, size, size)
   // NCHW, [0,1] : planes R puis G puis B.
   const plane = size * size
-  const out = new Float32Array(3 * plane)
+  if (outBuf.length !== 3 * plane) outBuf = new Float32Array(3 * plane)
+  const out = outBuf
   for (let i = 0, p = 0; i < plane; i++, p += 4) {
     out[i] = rgba[p] / 255
     out[plane + i] = rgba[p + 1] / 255

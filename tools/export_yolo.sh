@@ -19,9 +19,12 @@ ASSETS="$ROOT/app/src/main/assets"
 # --- venv Ultralytics (création paresseuse) --------------------------------
 if [[ ! -x "$VENV/bin/yolo" ]]; then
   echo ">> venv Ultralytics absent, création dans $VENV"
-  python3 -m venv "$VENV"
+  python3 -m venv "$VENV"   # nécessite python3-venv (apt) dans le conteneur
   "$VENV/bin/pip" install --upgrade pip -q
-  "$VENV/bin/pip" install ultralytics
+  "$VENV/bin/pip" install -q ultralytics
+  # Ultralytics tire opencv-python (GUI, réclame libxcb absente du conteneur) → headless.
+  "$VENV/bin/pip" uninstall -y -q opencv-python opencv-contrib-python 2>/dev/null || true
+  "$VENV/bin/pip" install -q opencv-python-headless
 fi
 
 # --- Export ---------------------------------------------------------------

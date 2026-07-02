@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RectF
+import android.util.Log
 import com.google.ai.edge.litert.Accelerator
 import com.google.ai.edge.litert.CompiledModel
 import kotlin.math.max
@@ -45,55 +46,79 @@ class ObjectDetector(
     private val inputZeroPoint: Int = -128,
     private val outputScale: Float = 1f / 255f,
     private val outputZeroPoint: Int = -128,
-    /** Min confidence to keep a detection. Mutable so the UI settings can tune it live. */
-    var confThreshold: Float = 0.25f,
     private val iouThreshold: Float = 0.45f,
 ) {
-    /** Wall-clock time (ms) of the last [detect] call — for the on-screen FPS counter. */
+    /** Min confidence to keep a detection. Written by the UI thread, read by the analyzer. */
+    @Volatile
+    var confThreshold: Float = 0.25f
+
+    /** Wall-clock time (ms) of the last [detect] call — for the on-screen HUD chip. */
     @Volatile
     var lastInferenceMs: Long = 0L
         private set
+
+    @Volatile
+    private var closed = false
+
     private val inputSize = 640
     private val numClasses = COCO_LABELS.size      // 80
     private val numChannels = 4 + numClasses        // 84
     private val numAnchors = 8400
 
-    private val model: CompiledModel = run {
-        val accel = try {
-            CompiledModel.Options(Accelerator.GPU)
-        } catch (_: Throwable) {
-            CompiledModel.Options(Accelerator.CPU)
-        }
-        CompiledModel.create(context.assets, modelAsset, accel)
+    // Options(GPU) ne jette jamais : c'est create() qui échoue si le GPU est indisponible.
+    private val model: CompiledModel = try {
+        CompiledModel.create(context.assets, modelAsset, CompiledModel.Options(Accelerator.GPU))
+    } catch (t: Throwable) {
+        Log.w(TAG, "GPU indisponible pour LiteRT, repli CPU", t)
+        CompiledModel.create(context.assets, modelAsset, CompiledModel.Options(Accelerator.CPU))
     }
 
     private val inputBuffers = model.createInputBuffers()
     private val outputBuffers = model.createOutputBuffers()
 
-    // One reusable input scratch buffer of the right type.
+    // Reusable per-frame scratch: letterbox target, pixel buffer and typed input.
+    private val lbBitmap = Bitmap.createBitmap(inputSize, inputSize, Bitmap.Config.ARGB_8888)
+    private val lbCanvas = Canvas(lbBitmap)
+    private val lbPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val lbMatrix = Matrix()
+    private val pixels = IntArray(inputSize * inputSize)
     private val floatInput = if (precision == ModelPrecision.FLOAT32)
         FloatArray(inputSize * inputSize * 3) else FloatArray(0)
     private val int8Input = if (precision == ModelPrecision.INT8)
         ByteArray(inputSize * inputSize * 3) else ByteArray(0)
 
+    /**
+     * Detect objects on [frame]. [rotationDegrees] (0/90/180/270, CameraX convention) is
+     * folded into the letterbox matrix, so no upright full-size copy is ever allocated.
+     * Returned boxes are normalized to the **upright** frame.
+     */
     @Synchronized
-    fun detect(frame: Bitmap): List<Detection> {
+    fun detect(frame: Bitmap, rotationDegrees: Int = 0): List<Detection> {
+        if (closed) return emptyList()
         val t0 = System.nanoTime()
-        val lb = letterbox(frame, inputSize)
-        writeInput(lb.bitmap)
+        val upright = rotationDegrees % 180 == 0
+        val srcW = if (upright) frame.width else frame.height
+        val srcH = if (upright) frame.height else frame.width
+        val lb = letterbox(frame, rotationDegrees, srcW, srcH)
+        writeInput(lbBitmap)
         model.run(inputBuffers, outputBuffers)
         val raw = readOutput()
-        val result = decode(raw, frame.width, frame.height, lb)
+        val result = decode(raw, srcW, srcH, lb)
         lastInferenceMs = (System.nanoTime() - t0) / 1_000_000
         return result
     }
 
-    fun close() = model.close()
+    // Synchronized avec detect() : on ne libère jamais le modèle natif pendant une inférence.
+    @Synchronized
+    fun close() {
+        if (closed) return
+        closed = true
+        model.close()
+    }
 
     // --- input preprocessing ---------------------------------------------------
 
     private fun writeInput(square: Bitmap) {
-        val pixels = IntArray(inputSize * inputSize)
         square.getPixels(pixels, 0, inputSize, 0, 0, inputSize, inputSize)
         when (precision) {
             ModelPrecision.FLOAT32 -> {
@@ -195,23 +220,34 @@ class ObjectDetector(
 
     // --- letterbox helper ------------------------------------------------------
 
-    private data class Letterbox(val bitmap: Bitmap, val scale: Float, val padX: Float, val padY: Float)
+    private data class Letterbox(val scale: Float, val padX: Float, val padY: Float)
 
-    private fun letterbox(src: Bitmap, size: Int): Letterbox {
-        val scale = min(size.toFloat() / src.width, size.toFloat() / src.height)
-        val newW = src.width * scale
-        val newH = src.height * scale
-        val padX = (size - newW) / 2f
-        val padY = (size - newH) / 2f
+    /**
+     * Draw [src] rotated by [degrees] + scaled + centered into [lbBitmap] in a single pass.
+     * [srcW]/[srcH] are the **upright** dimensions (already swapped for 90/270).
+     */
+    private fun letterbox(src: Bitmap, degrees: Int, srcW: Int, srcH: Int): Letterbox {
+        val size = inputSize
+        val scale = min(size.toFloat() / srcW, size.toFloat() / srcH)
+        val padX = (size - srcW * scale) / 2f
+        val padY = (size - srcH * scale) / 2f
 
-        val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(out)
-        canvas.drawColor(Color.rgb(114, 114, 114))
-        val m = Matrix().apply {
-            postScale(scale, scale)
-            postTranslate(padX, padY)
+        lbCanvas.drawColor(Color.rgb(114, 114, 114))
+        lbMatrix.reset()
+        lbMatrix.postRotate(degrees.toFloat())
+        // Ramène l'image pivotée dans le repère (0,0)-(srcW,srcH) avant scale + pad.
+        when (degrees) {
+            90 -> lbMatrix.postTranslate(srcW.toFloat(), 0f)
+            180 -> lbMatrix.postTranslate(srcW.toFloat(), srcH.toFloat())
+            270 -> lbMatrix.postTranslate(0f, srcH.toFloat())
         }
-        canvas.drawBitmap(src, m, Paint(Paint.FILTER_BITMAP_FLAG))
-        return Letterbox(out, scale, padX, padY)
+        lbMatrix.postScale(scale, scale)
+        lbMatrix.postTranslate(padX, padY)
+        lbCanvas.drawBitmap(src, lbMatrix, lbPaint)
+        return Letterbox(scale, padX, padY)
+    }
+
+    private companion object {
+        const val TAG = "CamCam"
     }
 }

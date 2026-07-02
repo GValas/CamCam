@@ -14,6 +14,8 @@ import com.google.mediapipe.tasks.genai.llminference.LlmInference.LlmInferenceOp
 import com.google.mediapipe.tasks.genai.llminference.LlmInferenceSession
 import com.google.mediapipe.tasks.genai.llminference.LlmInferenceSession.LlmInferenceSessionOptions
 import kotlinx.coroutines.guava.await
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 
 /**
@@ -35,18 +37,30 @@ class Gemma3nDescriber(
     @Volatile
     private var llm: LlmInference? = null
 
-    override suspend fun ensureReady(onProgress: (Long) -> Unit): Boolean {
+    @Volatile
+    private var closed = false
+
+    // Sérialise le chargement : deux appels concurrents ne doivent jamais créer
+    // deux moteurs de ~3 Go (OOM natif assuré sur téléphone).
+    private val initMutex = Mutex()
+
+    override suspend fun ensureReady(): Boolean {
         if (!File(modelPath).exists()) return false
-        if (llm == null) {
-            llm = LlmInference.createFromOptions(
-                context,
-                LlmInferenceOptions.builder()
-                    .setModelPath(modelPath)
-                    .setMaxTokens(512)
-                    .setMaxNumImages(1)      // enable a single image in the prompt
-                    .setMaxTopK(64)
-                    .build(),
-            )
+        initMutex.withLock {
+            if (closed) return false
+            if (llm == null) {
+                llm = LlmInference.createFromOptions(
+                    context,
+                    LlmInferenceOptions.builder()
+                        .setModelPath(modelPath)
+                        // maxTokens couvre entrée (image ~256 + prompt) ET sortie :
+                        // 1024 garde une marge confortable pour la phrase générée.
+                        .setMaxTokens(1024)
+                        .setMaxNumImages(1)      // enable a single image in the prompt
+                        .setMaxTopK(64)
+                        .build(),
+                )
+            }
         }
         return true
     }
@@ -79,6 +93,7 @@ class Gemma3nDescriber(
     }
 
     override fun close() {
+        closed = true
         llm?.close()
         llm = null
     }

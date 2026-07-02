@@ -2,6 +2,7 @@ package com.camcam.util
 
 import android.content.Context
 import android.speech.tts.TextToSpeech
+import android.util.Log
 import java.util.Locale
 
 /**
@@ -14,7 +15,12 @@ class Speaker(context: Context) {
     init {
         engine = TextToSpeech(context.applicationContext) { status ->
             if (status == TextToSpeech.SUCCESS) {
-                engine?.language = Locale.FRENCH
+                val result = engine?.setLanguage(Locale.FRENCH)
+                if (result == TextToSpeech.LANG_MISSING_DATA ||
+                    result == TextToSpeech.LANG_NOT_SUPPORTED
+                ) {
+                    Log.w("CamCam", "Voix française indisponible — le TTS utilisera la voix par défaut")
+                }
             }
         }
     }
